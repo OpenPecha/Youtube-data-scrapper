@@ -3,6 +3,8 @@ from typing import List, Optional
 import yt_dlp
 from youtube_transcript_api import YouTubeTranscriptApi
 import re
+import argparse
+import sys
 
 
 def extract_video_id(url: str) -> str:
@@ -148,25 +150,102 @@ def download_playlist_subtitles(playlist_url: str, output_path: str = "./downloa
     return subtitle_files
 
 
-# Example usage
+def is_playlist(url: str) -> bool:
+    """Check if the URL is a playlist URL."""
+    return 'playlist' in url.lower() or 'list=' in url
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description='Download audio and/or subtitles from YouTube videos or playlists',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Download both audio and subtitles from a single video
+  python scrap_data.py https://www.youtube.com/watch?v=dQw4w9WgXcQ --audio --subtitles
+  
+  # Download only audio from a playlist
+  python scrap_data.py "https://www.youtube.com/playlist?list=PLAYLIST_ID" --audio
+  
+  # Download only subtitles from a video with custom output path
+  python scrap_data.py https://www.youtube.com/watch?v=dQw4w9WgXcQ --subtitles --output ./my_downloads
+  
+  # Download subtitles in multiple languages
+  python scrap_data.py https://www.youtube.com/watch?v=dQw4w9WgXcQ --subtitles --languages en es fr
+        """
+    )
+    
+    parser.add_argument('url', type=str, help='YouTube video or playlist URL')
+    parser.add_argument('--audio', '-a', action='store_true', help='Download audio')
+    parser.add_argument('--subtitles', '-s', action='store_true', help='Download subtitles/transcripts')
+    parser.add_argument('--output', '-o', type=str, default='./downloads', 
+                        help='Output directory path (default: ./downloads)')
+    parser.add_argument('--languages', '-l', type=str, nargs='+', default=['en'],
+                        help='Languages for subtitles (default: en). Example: --languages en es fr')
+    
+    args = parser.parse_args()
+    
+    # If neither audio nor subtitles is specified, download both
+    if not args.audio and not args.subtitles:
+        args.audio = True
+        args.subtitles = True
+        print("No download option specified. Downloading both audio and subtitles.\n")
+    
+    url = args.url
+    output_path = args.output
+    languages = args.languages
+    
+    # Detect if it's a playlist or single video
+    is_playlist_url = is_playlist(url)
+    
+    print(f"{'='*60}")
+    print(f"YouTube Downloader")
+    print(f"{'='*60}")
+    print(f"URL: {url}")
+    print(f"Type: {'Playlist' if is_playlist_url else 'Single Video'}")
+    print(f"Output: {output_path}")
+    print(f"Download Audio: {args.audio}")
+    print(f"Download Subtitles: {args.subtitles}")
+    if args.subtitles:
+        print(f"Subtitle Languages: {', '.join(languages)}")
+    print(f"{'='*60}\n")
+    
+    try:
+        # Download audio
+        if args.audio:
+            print("📥 Downloading audio...")
+            if is_playlist_url:
+                audio_files = download_playlist_audio(url, output_path)
+                print(f"✅ Successfully downloaded {len(audio_files)} audio files")
+                for i, file in enumerate(audio_files, 1):
+                    print(f"  {i}. {file}")
+            else:
+                audio_file = download_audio(url, output_path)
+                print(f"✅ Audio downloaded to: {audio_file}")
+            print()
+        
+        # Download subtitles
+        if args.subtitles:
+            print("📥 Downloading subtitles...")
+            if is_playlist_url:
+                subtitle_files = download_playlist_subtitles(url, output_path, languages)
+                print(f"✅ Successfully downloaded {len(subtitle_files)} subtitle files")
+                for i, file in enumerate(subtitle_files, 1):
+                    print(f"  {i}. {file}")
+            else:
+                subtitle_file = download_subtitles(url, output_path, languages)
+                print(f"✅ Subtitles downloaded to: {subtitle_file}")
+            print()
+        
+        print(f"{'='*60}")
+        print("✨ All downloads completed successfully!")
+        print(f"{'='*60}")
+        
+    except Exception as e:
+        print(f"\n❌ Error: {str(e)}", file=sys.stderr)
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    # Example: Download audio from a single video
-    # video_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-    # audio_file = download_audio(video_url)
-    # print(f"Audio downloaded to: {audio_file}")
-    
-    # Example: Download subtitles from a single video
-    # subtitles_file = download_subtitles(video_url)
-    # print(f"Subtitles downloaded to: {subtitles_file}")
-    
-    # Example: Download audio from a playlist
-    # playlist_url = "https://www.youtube.com/playlist?list=YOUR_PLAYLIST_ID"
-    # audio_files = download_playlist_audio(playlist_url)
-    # print(f"Downloaded {len(audio_files)} audio files")
-    
-    # Example: Download subtitles from a playlist
-    # subtitle_files = download_playlist_subtitles(playlist_url)
-    # print(f"Downloaded {len(subtitle_files)} subtitle files")
-    
-    pass
+    main()
 
